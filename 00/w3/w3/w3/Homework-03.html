@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <link rel="stylesheet" href="./new.css">
+    <title>Interaktive Systeme &ndash; Hausübung 3</title>
+
+    <style>
+        h2 { margin-top: 3rem; }
+        .box {
+            border: 0.1rem solid #4a5c66;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            margin: 1rem 0;
+        }
+        .yellow { color: black; background-color: rgb(244, 170,   0, 1.0); }
+        .red    { color: white; background-color: rgb(156,  19,  46, 1.0); }
+        .green  { color: white; background-color: rgb(128, 186,  36, 1.0); }
+        .blue   { color: white; background-color: rgb(  0,  40, 120, 1.0); }
+
+        #pokemons {
+            margin-top: 2rem;
+            display: grid;
+            grid-gap: 1rem;
+            grid-template-columns: repeat(5, 1fr);
+        }
+        #pokemons img{
+            width: 100%;
+            aspect-ratio: 1 / 1;
+        }
+        #result {
+            margin-top: 2rem;
+            font-size: 2rem;
+        }
+
+        figcaption { font-size: 0.8rem; font-style: italic; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Hausübung 3: Motorik</h1>
+        in <a href="https://moodle.thm.de/course/view.php?id=9623">INF2206 Interaktive Systeme</a>
+        von <a href="https://www.thm.de/mni/martin-weigel">Prof. Dr. Martin Weigel</a>
+    </header>
+
+    <main>
+        <section>
+    <h2>Whac-A-Digda</h2>
+
+    <div class="slider">
+        <input type="number" value="3" id="configAmount" />
+        <strong>Anzahl an Digdas</strong>
+    </div>
+    <div class="slider">
+        <input type="number" value="1000" id="configMinTime" />
+        <strong>Minimalzeit [ms]</strong>
+    </div>
+    <div class="slider">
+        <input type="number" value="5000" id="configMaxTime" />
+        <strong>Maximalzeit [ms]</strong>
+    </div>
+
+    <button onclick="startNewGame()">Start New Game</button>
+
+    <!-- Miss counter -->
+    <p>Misses: <span id="missCounter">0</span> / 10</p>
+
+    <div id="pokemons"></div>
+    <div id="result"></div>
+
+    <script>
+    let digda = "./digda.png";
+    //Oyunda kac kacirma hakkimiz var
+    let MAX_MISSED = 10;
+
+    var running = false;
+    var startTime;
+    var missedCounter;
+    var catchedCounter;
+
+    let container = document.getElementById("pokemons");
+    let inputAmount = document.getElementById("configAmount");
+    let inputMinTime = document.getElementById("configMinTime");
+    let inputMaxTime = document.getElementById("configMaxTime");
+    let result = document.getElementById("result");
+    let missDisplay = document.getElementById("missCounter");
+
+    function startNewGame() {
+        //miss sayacini, yakalnana digda sayiisini, miss sayisini sifirlar
+        missedCounter = 0;
+        catchedCounter = 0;
+        missDisplay.textContent = 0;
+
+        startTime = Date.now();
+        running = true;
+        container.style.display = "grid";
+
+        //yeni oyuna baslarken eski resimleri ve sonuclari temizler
+        container.innerHTML = "";
+        result.innerHTML = "";
+
+        for (let i = 0; i < inputAmount.value; i++) {
+            const p = document.createElement("img");
+            //Digdaya tiklanip tiklanmadigini göstermk icin
+            p.dataset.clicked = "false"; // önemli
+            p.addEventListener("click", () => catchPokemon(p));
+            container.appendChild(p);
+
+            setTimeout(() => digdaAppear(p), randomWaitingTime());
+        }
+    }
+
+    function catchPokemon(image) {
+        if (!running) return;
+        //Eger görüntü gercekten digda ise
+        //src silinir
+        //clicked true yapilr
+        //yakalanan digda sayisi arttirilir
+
+        if (image.src.includes("digda.png")) {
+            image.src = "";
+            image.dataset.clicked = "true"; // tıklandığını işaretle
+            catchedCounter++;
+
+            setTimeout(() => digdaAppear(image), randomWaitingTime());
+        }
+    }
+     
+    // RANDOM SÜRE digdannin tekrar belirmeden önce beklemesi gereken sure
+    //0-1 arasinda rastgele sayi max min araligin genisligi, tam sayiya yuvarlar,min kadar kaydirir
+        //bunun sayesinde sayi her zaman min ile max arainda cikar
+
+    function randomWaitingTime() {
+        let min = Number(inputMinTime.value);
+        let max = Number(inputMaxTime.value);
+        
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function digdaAppear(image) {
+    if (!running) return;
+
+    image.dataset.clicked = "false";
+    image.src = digda;
+    //resmi yukledikten sonra bekleme süresi baslar
+    //böylece resim gec yuklenirse miss hesplamasi boulmaz
+    image.onload = () => {
+        if (!running) return;
+        setTimeout(() => digdaMissed(image), 3000);  // resim yüklendikten sonra başla
+    };
+}
+
+    // MİSS KONTROLÜ
+    //eger görüntühala digda ise ve klick yapilammaissa miss sayisi bir artar
+    function digdaMissed(image) {
+        if (!running) return;
+
+        // Eğer hala görünüyorsa ve tıklanmamışsa → Miss!
+        if (image.src.includes("digda.png") && image.dataset.clicked === "false") {
+            missedCounter++;
+            missDisplay.textContent = missedCounter;
+        }
+
+        // Game Over miss limiti doldu
+        //görüntüler gizlenir
+        //kullaniciya sonuc mesaji atilir
+        if (missedCounter >= MAX_MISSED) {
+            running = false;
+            container.style.display = "none";
+            result.innerHTML =
+                `GAME OVER after ${Date.now() - startTime}ms (catched: ${catchedCounter})`;
+            return;
+        }
+
+        // Tekrar çıkması için hazırlık
+        image.src = "";
+        setTimeout(() => digdaAppear(image), randomWaitingTime());
+    }
+    </script>
+</section>
+
+        
+<section>
+    <h2>Heißer Draht</h2>
+
+    <p>
+        Das Steering Law ist ein wichtiges Gesetz zum Berechnen der Bewegungszeit (s. Vorlesung).
+        In dieser Übung implementieren Sie ein Spiel, dessen Mausbewegungen auf dem Steering Law basiert.
+        Danach verwenden Sie das Gesetz um eine Formel für die Bewegungszeit aufzustellen.
+    </p>
+
+    <figure>
+        <img src="./heisser-draht.jpg">
+        <figcaption>Analoge Version des Geschicklichkeitsspiels "Heißer Draht" [Quelle: <a href="https://de.wikipedia.org/wiki/Hei%C3%9Fer_Draht_(Spiel)">Wikipedia</a>]</figcaption>
+    </figure>
+
+    <canvas id="myCanvas" width="800" height="400" style="border:1px solid #000000;"></canvas>
+
+    <script>
+        let BALL_START_X = 25;
+        let BALL_START_Y = 250;
+
+        var dragging = false;
+        var radius = 25;
+        var score = 0;
+
+        let canvas = document.getElementById("myCanvas");
+        let ctx = canvas.getContext("2d");
+        let path = [
+            [  0, 250],
+            [ 80, 250],
+            [190, 350],
+            [400,  50],
+            [600, 300],
+            [750, 150],
+            [800, 150]
+        ];
+
+        function drawGame(posX, posY, radius, score) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw path
+            ctx.strokeStyle = "orange";
+            ctx.beginPath();
+            path.forEach((p, idx) => {
+                if(idx==0) ctx.moveTo(p[0], p[1]);
+                else ctx.lineTo(p[0], p[1]);
+            });
+            ctx.lineWidth = 5;
+            ctx.stroke();
+
+            // Draw goal
+            ctx.strokeStyle = "silver";
+            ctx.fillStyle = "white";
+            ctx.beginPath();
+            ctx.arc(775, 150, radius, 0, 2 * Math.PI);
+            ctx.stroke();
+            ctx.fill();
+
+            // Draw ball
+            ctx.fillStyle = "gray";
+            ctx.beginPath();
+            ctx.arc(posX, posY, radius, 0, 2 * Math.PI);
+            ctx.fill();
+
+            // Draw score
+            ctx.fillStyle = "black";
+            ctx.font = "24px serif";
+            ctx.fillText("Score: " + score, 10, 25);
+        }
+
+        canvas.addEventListener("mousedown", (event) => {
+            if(isBallClicked(event.offsetX, event.offsetY)) {
+                dragging = true;
+            }
+        });
+
+        canvas.addEventListener("mouseup", (event) => {
+            dragging = false;
+        });
+
+        canvas.addEventListener("mousemove", (event) => {
+            if(dragging) {
+                if(isOnPath(event.offsetX, event.offsetY, radius, path)) {
+                    if(hasFinished(event.offsetX, event.offsetY, radius)) {
+                        // Ball reached end
+                        score++;
+                        radius -= 2;     // radius = radius - 2
+
+                        dragging = false;
+                        drawGame(BALL_START_X, BALL_START_Y, radius, score);
+                    } else {
+                        drawGame(event.offsetX, event.offsetY, radius, score);
+                    }
+                } else {
+                    // Ball off path → reset
+                    dragging = false;
+                    drawGame(BALL_START_X, BALL_START_Y, radius, score);
+                }
+            }
+        });
+
+        //fareye tiklanidgi anda toopun uzerine tiklanip tiklanilmadigini hesaplar
+        // HOCANIN İSTEDİĞİ 3 FONKSİYON
+        // topun uzerindeyse fare surukler
+        function isBallClicked(posX, posY) {
+            let dx = posX - BALL_START_X;
+            let dy = posY - BALL_START_Y;
+            return (dx*dx + dy*dy) <= (radius*radius);
+        }
+        //topun sag tarafa ulasip ulasmadigini kontrol eder
+        function hasFinished(posX, posY, radius) {
+            return posX + radius >= canvas.width;
+        }
+       //path dizisindeki her çizgi segmenti içintop çizginin yakınında mı diye kontrol eder.
+       //Topun genişliği + çizgi genişliği içinde ise → YOLDA
+       //Değilse yoldan cikti oyun resetlenir.
+        function isOnPath(posX, posY, radius, path) {
+            for (let i = 0; i < path.length - 1; i++) {
+                let x1 = path[i][0], y1 = path[i][1];
+                let x2 = path[i+1][0], y2 = path[i+1][1];
+
+                let A = posX - x1;
+                let B = posY - y1;
+                let C = x2 - x1;
+                let D = y2 - y1;
+
+                let dot = A * C + B * D;
+                let len_sq = C*C + D*D;
+                let param = -1;
+                if (len_sq != 0)
+                    param = dot / len_sq;
+
+                let xx, yy;
+
+                if (param < 0) {
+                    xx = x1; yy = y1;
+                } else if (param > 1) {
+                    xx = x2; yy = y2;
+                } else {
+                    xx = x1 + param * C;
+                    yy = y1 + param * D;
+                }
+
+                let dx = posX - xx;
+                let dy = posY - yy;
+                let dist = Math.sqrt(dx*dx + dy*dy);
+
+                if (dist <= radius + 2.5) // 2.5 = path kalınlığı /2
+                    return true;
+            }
+            return false;
+        }
+
+        drawGame(BALL_START_X, BALL_START_Y, radius, 0);
+    </script>
+</section>
+
+        
+
+
+
+    <section>
+        <h2>Es war einmal im WiSe 2021/22...</h2>
+        <p>(a) Fitt’s Law ist ein häufig genutztes Modell zur Berechnung der Bewegungszeit (engl. Movement Time):</p>
+
+        <p style="text-align: center;">
+        $$ MT = a + b \cdot log_2\left(\frac{D}{W}+1\right) $$
+        </p>
+        
+        <p>Markieren Sie in folgender Grafik die notwendigen Werte D und W, welche benötigt werden, um mit Fitt’s Law die Bewegungszeit vom Mauszeiger zum Zielbutton zu berechnen.</p>
+         <div style="position: relative; display: inline-block;">
+    <img src="./fitts1.jpg" width="600">
+
+    <!-- D çizgisi (çapraz) -->
+    <div style="
+    position:absolute;
+    top:260px; /* önceki 120px → 150px ile biraz aşağı kaydırdık */
+    left:140px;
+    width:260px;
+    height:4px;
+    background:red;
+    transform: rotate(-25deg);
+    transform-origin:left top;">
+</div>
+
+<div style="
+    position:absolute;
+    top:220px; /* önceki 100px → 145px ile çizgiye yakın yaptık */
+    left:140px;
+    color:red; font-weight:bold;">
+    D
+</div>
+
+
+    <!-- W çizgisi (buton eni – yatay çizgi) -->
+    <div style="
+        position:absolute;
+        top:100px;
+        left:380px;
+        width:190px;
+        height:4px;
+        background:blue;">
+    </div>
+
+    <div style="
+        position:absolute;
+        top:80px;
+        left:420px;
+        color:blue; font-weight:bold;">
+        W
+    </div>
+</div>
+
+        
+
+        <!-- D: Fare başlangıcı -> Buton merkezi arası (sol çapraz) -->
+
+
+
+<p>(b) Die Bewegungszeit beim Steering Law kann bei einer konstanten Breite W bestimmt werden durch: 
+MT = a + b * (A / W), wobei A die Länge des Pfades vom Mauszeiger zum Zielmenüeintrag ist und W die Breite des Pfades darstellt. Je länger der Pfad 
+𝐴
+A oder je schmaler der Pfad 
+𝑊
+W, desto länger dauert die Bewegung.</p>
+
+         <h2>Steering Law Beispiel</h2>
+
+    <p>(b) Die Bewegungszeit beim Steering Law kann bei einer konstanten Breite W bestimmt werden durch: 
+
+        
+    </p>
+
+    <p style="text-align: center;">
+        $$ MT = a + b \cdot \frac{A}{W} $$
+    </p>
+    
+    
+
+    <p>Markieren Sie in folgendem Kontextmenü die benötigten Werte (D und W für Fitt’s Law; A und W beim Steering Law), welche zum Berechnen der Bewegungszeit vom Mauszeiger zum Menüeintrag „Date modified“ benötigt werden. Geben Sie an welches der Gesetze Sie in welchem Teil der Benutzerschnittstelle verwendet haben.</p>
+<div style="position: relative; display: inline-block;">
+    <img src="./fitts2.jpg" width="600">
+
+    <!-- Fitt's Law D (kırmızı, çapraz) -->
+    <!--Fitt’s Law: Start → menü giriş noktası arasındaki ilk hareket.
+     D= aradaki mesafe
+    W = menü genişliği-->
+    
+<div style="position:absolute; top:70px; left:120px; width:50px; height:3px; background:red; transform:rotate(-20deg); transform-origin:left top;"></div>
+<div style="position:absolute; top:50px; left:130px; color:red; font-weight:bold;">D</div>
+
+<!-- Fitt's Law W (mavi, yatay) -->
+<div style="position:absolute; top:200px; left:70px; width:275px; height:3px; background:blue;"></div>
+<div style="position:absolute; top:180px; left:300px; color:blue; font-weight:bold;">W</div>
+<!-- Steering Law A (yeşil, daha dik çapraz, yol boyunca) -->
+ <!--Steering Law: Menü içine girdikten sonra seçeneğe kadar ilerleme.
+A = menü yolunun uzunluğu
+W = menü satırı yüksekliği-->
+<div style="
+    position:absolute;
+    top:70px;          /* çizginin dikey başlangıç noktası */
+    left:150px;        /* çizginin yatay başlangıç noktası */
+    width:270px;       /* çizgi uzunluğu */
+    height:4px;        /* çizgi kalınlığı */
+    background:green;
+    transform: rotate(30deg);    /* daha dik çapraz eğim */
+    transform-origin: left top;
+"></div>
+
+<div style="
+    position:absolute;
+    top:100px;         /* etiketin çizgiye göre konumu */
+    left:120px;
+    color:green;
+    font-weight:bold;
+" >A</div>
+
+<!-- Steering Law W (turuncu, yol genişliği) -->
+<div style="position:absolute; top:50px; left:360px; width:3px; height:270px; background:orange;"></div>
+<div style="position:absolute; top:340px; left:360px; color:orange; font-weight:bold;">W</div>
+
+
+    <div style="position:absolute; top:140px; left:430px; color:blue; font-weight:bold;">
+        
+    </div>
+</div>
+
+   
+    <p>Erklärung / Erklärung der Werte:</p>
+    <ul>
+        <li><strong>Fitt’s Law:</strong> D = Entfernung vom Startpunkt des Mauszeigers bis zum Button, W = Breite des Buttons</li>
+        <li><strong>Steering Law:</strong> A = Pfadlänge vom Mauszeiger zum Menüeintrag „Date modified“, W = Pfadbreite / Menühöhe</li>
+    </ul>
+    </section>
+    </main>
+
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+</body>
+</html>

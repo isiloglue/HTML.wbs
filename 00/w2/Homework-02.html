@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <link rel="stylesheet" href="./new.css">
+    <title>Interaktive Systeme &ndash; Hausübung 2</title>
+
+    <style>
+        #nback-grid img {
+    width: 10rem;
+    height: 10rem;
+    object-fit: cover; /* Resim kareye sığsın, kırpılabilir */
+    border-radius: 0.5rem;
+}
+
+        h2 { margin-top: 3rem; }
+        .box {
+            border: 0.1rem solid #4a5c66;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            margin: 1rem 0;
+        }
+        .yellow { color: black; background-color: rgb(244, 170,   0, 1.0); }
+        .red    { color: white; background-color: rgb(156,  19,  46, 1.0); }
+        .green  { color: white; background-color: rgb(128, 186,  36, 1.0); }
+        .blue   { color: white; background-color: rgb(  0,  40, 120, 1.0); }
+
+        #nback-grid {
+            margin-block: 2rem;
+            display: grid;
+            justify-content: center;
+            grid-template-columns: repeat(3, 10rem);
+            gap: 3rem;
+            
+
+            div {
+                background-color: silver;
+                border-radius: 0.5rem;
+                width: 10rem;
+                height: 10rem;
+            }
+            
+        }
+
+        #nback-controls {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+
+            button {
+                width: 12rem;
+                height: 4rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Hausübung 2: Kognition</h1>
+        in <a href="https://moodle.thm.de/course/view.php?id=9623">INF2206 Interaktive Systeme</a>
+        von <a href="https://www.thm.de/mni/martin-weigel">Prof. Dr. Martin Weigel</a>
+    </header>
+
+    <main>
+        <section>
+            <h2>Dual N-Back</h2>
+            <p>Im <a href="https://dual-n-back.io">Dual N-Back</a> müssen Spieler*innen sich an den Zustand vor N-Schritten erinnern. Je Schritt wird ein visuelles Signal und ein Sound abgespielt. Es muss entschieden werden, ob visuelles Signal und Sound, nur das visuelle Signal oder nur der Sound sich wiederholt. In dieser Aufgabe implementieren wir ein Dual N-Back mit Pokemon Thema:</p>
+
+            <ol>
+                <li>Verbessern Sie das <code>createNewTaskOrder</code>, damit es immer genau 4 visual-only, 4 audio-only und 3 visual+audio matches enthält.
+                <li>Loggen Sie das Resultat der aktuellen Runde im <code>scoreboard</code> in der Methode <code>updateEvaluation</code>.
+                <li>Geben Sie das Scoreboard am Ende der Runde aus (<code>loop</code>) und passen Sie, basierend auf dem Score des Spieles, n für das nächste Spiel an.
+            </ol>
+            <div id="scoreboard" style="
+        margin-top: 20px;
+        padding: 15px;
+        background: #f5f5f5;
+        border-radius: 10px;
+        
+        text-align: center;
+        font-family: sans-serif;
+        box-shadow: 0 0 10px rgba(0,0,0,0.2);
+    "></div>
+
+            <div>
+                <strong>N</strong> =
+                <input type="number" value="2" min="1" max="10" id="nback-n" />
+                <button onclick="startNewGame()">Start New Game</button>
+            </div>
+
+            <div id="nback-grid"></div>
+            <div id="nback-controls">
+                <button id="nback-visual" onclick="inputSameVisual()" disabled>Visual</button>
+                <button id="nback-audio"  onclick="inputSameAudio()" disabled>Sound</button>
+            </div>
+                                    <div id="scoreboard-display" style="margin-top:2rem; font-size:1.2rem;"></div>
+
+
+            <script>
+            // Bind variable to HTML elements
+            const grid = document.getElementById("nback-grid");
+            const inputN = document.getElementById("nback-n");
+            const buttonVisual = document.getElementById("nback-visual");
+            const buttonAudio  = document.getElementById("nback-audio");
+
+           // Görsellerin yolu (index.html ile aynı klasörde)
+            const VISUAL_ACTIVE = "./visual-active.png";
+            const VISUAL_INACTIVE = "./visual-inactive.jpg";
+
+            // Each round is 3s long 3000cunku milisaniye
+            const TIME_INTERVAL = 3000;
+
+            // All playable audiofiles
+            const AUDIO_FILES = [
+                "./audio/Ditto.mp3",
+                "./audio/Eevee.mp3",
+                "./audio/Garados.mp3",
+                "./audio/Magmar.mp3",
+                "./audio/Mew.mp3",
+                "./audio/Pikachu.mp3",
+                "./audio/Porygon.mp3",
+                "./audio/Tangela.mp3",
+                "./audio/Vulpix.mp3",
+                "./audio/Zapdos.mp3"
+            ]
+            //9 tane bölüme 9 taen resim
+            // Once create all the divs inside the grid-container
+            const visualElements = [
+                document.createElement("img"),
+                document.createElement("img"),
+                document.createElement("img"),
+                document.createElement("img"),
+                document.createElement("img"),
+                document.createElement("img"),
+                document.createElement("img"),
+                document.createElement("img"),
+                document.createElement("img")
+            ];
+
+            // Deactivate all visuals
+            //bu fonksiyon tüm görsel kutuları pasif yapıyor.
+            //-1 verildiği için hiçbir kutu aktif değil
+            setActiveVisual(-1);
+
+            // Add visual elements to grid
+            //Bu döngü ile her bir <img> grid konteynerine ekleniyor.
+            for(let i=0; i<visualElements.length; i++) {
+                grid.appendChild(visualElements[i]);
+            }
+
+            // Array to store tupels of the task
+            //oyunun her turunda hangi görsel ve hangi sesin gösterileceğini saklayan dizi (array).
+            //2 → görsel kutusu (0-8 arası) 5 → hangi ses dosyası (AUDIO_FILES dizisinden)
+            let taskOrder = []
+
+            // User input
+            //Kullanıcının o tur Visual veya Audio butonlarına basıp basmadığını takip eder.
+            let sameVisual = false;
+            let sameAudio  = false;
+
+            // Scoreboard that records the user
+            let scoreboard = {
+                hits: 0,
+                misses: 0,
+                falseAlarms: 0
+            };
+
+            function startNewGame() {
+    // Prepare game
+    //inputN.value → string döner, bu yüzden parseInt() ile sayıya çevriliyor.
+    let n = parseInt(inputN.value);
+    //30 → temel tur sayısı → N-back seviyesine göre tur sayısı biraz artırılıyor (oyunun uzunluğu N’ye göre ayarlanıyor).
+createNewTaskOrder(30+n);
+
+    // Oyun yeniden başlatıldığında eski skorlar temizleniyor.
+    scoreboard.hits = 0;
+    scoreboard.misses = 0;
+    scoreboard.falseAlarms = 0;
+    
+    // Skor geçmişini sıfırla
+    scoreHistory = [];
+
+    //  oyun sırasında veya sonunda puanları, tabloyu veya mesajları bu div’e yazmak
+    const display = document.getElementById("scoreboard-display");
+    
+
+    // Start game
+    loop(0, n);
+}
+//Index kacinci turda oldugumuzu belirtir. n back seviyesi
+function loop(index, n) {
+    //Oyun devam ediliyorsa
+    if(index < taskOrder.length) {
+        // Evaluate last round if it exists
+        //N-Back mantığında, bir turu ancak N tur sonra değerlendirebilirsin.
+
+        if(index >= n) {
+            //Eğer index (şu anki tur) n’den küçükse → değerlendirme yapılmaz.
+
+//index >= n olduğunda → artık karşılaştırma mümkündür.
+            // (şu anki tur) ile taskOrder[index - n] (n tur önceki) verilerini karşılaştırır.
+            updateEvaluation(scoreboard, n, index, sameVisual, sameAudio);
+        }
+
+        // Setup new round her tur icin görsel ve ses cifti saklanir.
+        console.log("Round: "+ taskOrder[index]);
+        //O turun görselini ekranda gösterir
+        setActiveVisual(taskOrder[index][0]);
+        //O turun sesini calar
+        playActiveAudio(taskOrder[index][1]);
+
+        // Activate buttons for this round
+        //yeni görsel/ses gösterilmeden önce: kilitli,
+        //gösterildikten sonra: aktif.
+        buttonAudio.disabled  = false;
+        buttonVisual.disabled = false;
+        //Time intervalde de örn 2000 ms kadar bekelr
+       //loop fonkisonunu cagirir indexi bir arttirarak. böylece oyun tur atlar
+        setTimeout(() => loop(index+1, n), TIME_INTERVAL);
+        //Oyun bittiginde
+    } else {
+        const display = document.getElementById("scoreboard");
+        display.innerHTML = `
+            <h3>Spielergebnis</h3>
+            Treffer (Hits): ${scoreboard.hits} <br>
+            Fehlversuche (Misses): ${scoreboard.misses} <br>
+            Falsche Alarme (False Alarms): ${scoreboard.falseAlarms} <br><br>
+
+            <table border="1" cellpadding="5" cellspacing="0" style="border-collapse: collapse; text-align: center;">
+            <tr style="background-color: #f0f0f0;">
+                <th>Runde</th>
+                <th>Visuelles Match</th>
+                <th>Auditives Match</th>
+                <th>Benutzer Visuell</th>
+                <th>Benutzer Audio</th>
+            </tr>
+            
+            ${scoreHistory.map((s,i) => `
+            <tr>
+                <td>${i + 1}</td>
+                <td>${s.visualMatch ? '✅' : '❌'}</td>
+                <td>${s.audioMatch ? '✅' : '❌'}</td>
+                <td>${s.userVisual}</td>
+                <td>${s.userAudio}</td>
+            </tr>
+            
+            `).join('')}
+            </table>
+        `;
+
+        // Butonöari devre dışı bırak
+        buttonAudio.disabled = true;
+        buttonVisual.disabled = true;
+
+        // N değerini güncelle
+        //Bu oyuncunun toplam değerlendirme aldığı tüm turlarını toplar.
+        let total = scoreboard.hits + scoreboard.misses + scoreboard.falseAlarms;
+        let erfolgsrate = total > 0 ? scoreboard.hits / total : 0;
+        //inputN kutusunda yazan N değeri sayıya çevrilir.
+        let nWert = parseInt(inputN.value);
+        //Bu, oyunun sonunda kullanıcıya gösterilecek mesajı tutacak.
+        let nachricht = "";
+       //Eğer başarı oranı %70’ten yüksekse → zorluk artar
+        if (erfolgsrate > 0.7) {
+            nWert++;
+            nachricht = "Glückwunsch! Schwierigkeit wird erhöht: N = " + nWert;
+            //Eğer başarı oranı %40’tan düşükse → zorluk azaltılır
+        } else if (erfolgsrate < 0.4 && nWert > 1) {
+            nWert--;
+            nachricht = "Zu schwer, leichter: N = " + nWert;
+        } else {
+            nachricht = "Gleiche Schwierigkeit beibehalten: N = " + nWert;
+        }
+        //inputN.value = nWert;
+
+        inputN.value = nWert;
+        //100 ms (0.1 saniye) bekleyip kullanıcıya alert ile mesaj gösterir.
+        //Kısa gecikme sebebi: HTML tablonun tam olarak yüklenmesi için
+        setTimeout(() => alert(nachricht), 100);
+    }
+}
+
+            
+            
+
+            /**
+             * Creates a new task order list (as `taskOrder`).
+             *
+             * A task order is an array of tupels (visualIndex, audioIndex), where
+             *      visualIndex is in [0, 8]
+             *      audioIndex is in [0, AUDIO_FILES - 1]
+             */
+          function createNewTaskOrder(totalRounds = 30) {
+    taskOrder.length = 0;
+    const n = parseInt(inputN.value);
+
+
+    // Başlangıç: rastgele görsel + ses
+    for (let i = 0; i < totalRounds; i++) {
+        let randomVisual = Math.floor(Math.random() * 9);
+        let randomAudio = Math.floor(Math.random() * AUDIO_FILES.length);
+        taskOrder.push([randomVisual, randomAudio]);
+    }
+
+    // Helper: benzersiz rastgele indeksler seç
+    function getRandomUniqueIndices(count, exclude = []) {
+        const indices = new Set();
+        while(indices.size < count) {
+            let idx = n + Math.floor(Math.random() * (totalRounds - n));
+            if(!exclude.includes(idx)) indices.add(idx);
+        }
+        return Array.from(indices);
+    }
+
+    // 4 visual-only
+    const visualOnly = getRandomUniqueIndices(4);
+    visualOnly.forEach(i => {
+        taskOrder[i][0] = taskOrder[i - n][0]; // görsel eşleşiyor
+        // ses farklı
+        do {
+            taskOrder[i][1] = Math.floor(Math.random() * AUDIO_FILES.length);
+        } while(taskOrder[i][1] === taskOrder[i - n][1]);
+    });
+
+    // 4 audio-only
+    const audioOnly = getRandomUniqueIndices(4, visualOnly);
+    audioOnly.forEach(i => {
+        taskOrder[i][1] = taskOrder[i - n][1]; // ses eşleşiyor
+        // görsel farklı
+        do {
+            taskOrder[i][0] = Math.floor(Math.random() * 9);
+        } while(taskOrder[i][0] === taskOrder[i - n][0]);
+    });
+
+    // 3 dual match
+    const dual = getRandomUniqueIndices(3, visualOnly.concat(audioOnly));
+    dual.forEach(i => {
+        taskOrder[i][0] = taskOrder[i - n][0];
+        taskOrder[i][1] = taskOrder[i - n][1];
+    });
+
+    console.log("Visual-only indices:", visualOnly);
+    console.log("Audio-only indices:", audioOnly);
+    console.log("Dual indices:", dual);
+}
+
+
+
+
+
+            /**
+             * Updates the scoreboard depending on the user input.
+             *
+             * Hits:        There was a match and the user got the correct input(s).
+             * Misses:      There was a match, but the user missed it.
+             * FalseAlarm:  There was no match, but the user made an input.
+             */
+                let scoreHistory = []; // her turun kaydı
+
+           function updateEvaluation(scoreboard, n, currentIndex, userSelectedVisual, userSelectedAudio) {
+    // n-back kontrolü kiyaslama
+    let visualMatch = currentIndex >= n && taskOrder[currentIndex][0] === taskOrder[currentIndex - n][0];
+    let audioMatch  = currentIndex >= n && taskOrder[currentIndex][1] === taskOrder[currentIndex - n][1];
+
+    // Sadece index >= n için skorları artır
+    if(currentIndex >= n) {
+        if (visualMatch && userSelectedVisual) scoreboard.hits++;
+        else if (visualMatch && !userSelectedVisual) scoreboard.misses++;
+        else if (!visualMatch && userSelectedVisual) scoreboard.falseAlarms++;
+
+        if (audioMatch && userSelectedAudio) scoreboard.hits++;
+        else if (audioMatch && !userSelectedAudio) scoreboard.misses++;
+        else if (!audioMatch && userSelectedAudio) scoreboard.falseAlarms++;
+    }
+
+    // Her turu kaydet, tur numarası 1’den başlasın
+    scoreHistory.push({
+        round: currentIndex + 1,
+        visualMatch,
+        audioMatch,
+        userVisual: userSelectedVisual,
+        userAudio: userSelectedAudio
+    });
+
+    // Kullanıcı inputlarını sıfırla
+    sameVisual = false;
+    sameAudio  = false;
+}
+
+
+
+
+
+            function inputSameVisual() {
+                sameVisual = true;
+                buttonVisual.disabled = true;
+            }
+
+            function inputSameAudio() {
+                sameAudio = true;
+                buttonAudio.disabled = true;
+            }
+
+            // Activates the given index [0, 8], deactivates all others.
+            function setActiveVisual(index) {
+                for(let i=0; i<visualElements.length; i++) {
+                    if(i == index) {
+                        visualElements[i].src = VISUAL_ACTIVE;
+                    } else {
+                        visualElements[i].src = VISUAL_INACTIVE;
+                    }
+                }
+            }
+
+            function playActiveAudio(index) {
+                var audio = document.createElement("audio");
+                audio.src = AUDIO_FILES[index];
+                audio.play();
+            }
+
+            </script>
+        </section>
+
+
+
+        <section>
+            <h2>Es war einmal im WiSe 2023/24...</h2>
+            <p>(a) Was berechnet das Hick-Hyman Gesetz und in welchen Fällen kann es verwendet werden?</p>
+            <div class="box" style="height: 5rem;">
+                Das Hick-Hyman Gesetz beschreibt, wie viel Zeit eine Person braucht, um auf eine Entscheidung zu reagieren.
+
+Es wird verwendet, wenn man wissen will, wie die Reaktionszeit steigt, je mehr Auswahlmöglichkeiten oder Optionen es gibt. Menüauswahlen, Reaktionsgeschwindigkeit beim Drücken von Tasten, Auswahl zwischen verschiedenen Alternativen treffen
+                bekannteler arasinda (hoca derste dedi)
+            </div>
+
+            <p>(b) Die Arbeitsgedächtnisbelastung durch eine Aufgabe setzt sich aus drei Komponenten zusammen. Was beinhalten diese Belastungen?
+                <ol>
+                 <!--Bir görevin dogasindan kaynaklanan karmasikliktir-->
+
+                    <li>Intrinsische Belastung
+                        <div class="box"  style="height: 3rem;">
+                            Die Komplexität der Aufgabe selbst. Zum Beispiel die Menge der zu verarbeitenden Informationen oder die Beziehungen zwischen den Elementen erhöhen diese Belastung.
+                        </div>
+                        <!--Görevi öğrenen kişi için gerekli olmayan, dikkati dağıtan faktörlerdir.-->
+                    <li>Extrinsische Belastung
+                        <div class="box"  style="height: 3rem;">
+                            Ablenkende oder unnötige Faktoren, die bei der Aufgabe stören. Zum Beispiel schlechte Anweisungen oder überflüssige Informationen erhöhen diese Belastung.
+                        </div>
+                        <!--Bilginin öğrenilmesi veya uygulanması sırasında ortaya çıkan yük.-->
+                    <li>Lernbezogene Belastung
+                        <div class="box"  style="height: 3rem;">
+                            Die Belastung, die beim Lernen der Aufgabe entsteht. Zum Beispiel das Verstehen neuer Konzepte oder das Anwenden neuer Strategien erzeugt diese Belastung.
+                            
+                        </div>
+                </ol>
+
+            <p>(c) Zeichnen Sie eine einfache und eine schwere Aufgabe in folgendes Performanz-Ressourcen Diagramm ein. Annotieren Sie das Diagramm, um kenntlich zu machen welche Kurve zu welcher Aufgabe gehört.</p>
+            <img src="./Performanz-Ressourcen-Diagramm.svg">
+            <section>
+    <h2>Performanz-Ressourcen Diagramm</h2>
+    <p>Leistungs-Ressourcen-Kurven für einfache und schwierige Aufgaben</p>
+    
+    <div id="diagram" style="position: relative; width: 500px; height: 300px; border-left: 2px solid black; border-bottom: 2px solid black; margin: 2rem auto;">
+        <!-- Basit Görev Eğrisi -->
+        <svg width="500" height="300" style="position: absolute; top:0; left:0;">
+            <polyline points="50,250 150,150 250,100 350,80 450,70"
+                style="fill:none;stroke:green;stroke-width:3" />
+            <text x="420" y="60" fill="green" font-weight="bold">Einfach</text>
+        </svg>
+
+        <!-- Zor Görev Eğrisi -->
+        <svg width="500" height="300" style="position: absolute; top:0; left:0;">
+            <polyline points="50,250 100,220 150,200 250,160 350,120 450,100"
+                style="fill:none;stroke:red;stroke-width:3" />
+            <text x="420" y="90" fill="red" font-weight="bold">Schwer</text>
+        </svg>
+
+        <!-- X ekseni label -->
+        <div style="position: absolute; bottom: -20px; left: 320px;">Ressourcen →</div>
+        <!-- Y ekseni label -->
+        <div style="position: absolute; top: 60px; left: -20px; transform: rotate(-90deg); transform-origin: left top;">Performanz ↑</div>
+    </div>
+
+    <p>Grüne Kurve: Einfache Aufgabe, rote Kurve: Schwierige Aufgabe. Die schwierige Aufgabe erfordert mehr Ressourcen und steigt langsamer an.</p>
+</section>
+
+
+
+        </section>
+
+
+    </main>
+</body>
+</html>

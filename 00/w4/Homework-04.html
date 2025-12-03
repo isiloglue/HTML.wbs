@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+    <meta charset="UTF-8">
+    <link rel="stylesheet" href="./new.css">
+    <title>Interaktive Systeme &ndash; Hausübung 4</title>
+
+    <style>
+        h2 { margin-top: 3rem; }
+        .box {
+            border: 0.1rem solid #4a5c66;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            margin: 1rem 0;
+        }
+        .yellow { color: black; background-color: rgb(244, 170,   0, 1.0); }
+        .red    { color: white; background-color: rgb(156,  19,  46, 1.0); }
+        .green  { color: white; background-color: rgb(128, 186,  36, 1.0); }
+        .blue   { color: white; background-color: rgb(  0,  40, 120, 1.0); }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Hausübung 4: DIY UI</h1>
+        in <a href="https://moodle.thm.de/course/view.php?id=9623">INF2206 Interaktive Systeme</a>
+        von <a href="https://www.thm.de/mni/martin-weigel">Prof. Dr. Martin Weigel</a>
+    </header>
+
+    In der Vorlesung haben Sie mehrere wichtige Grundregeln in der UI Gestaltung gelernt.
+    Diese Übung wendet die Konzepte Affordances und Constraints praktisch anhand von Buttons und Slider um.
+
+    <main>
+        <section>
+            <h2>Button mit Affordances und Constraints</h2>
+            <p>Insbesondere bei Webseiten werden häufig eigene UI-Elemente erstellt, damit die Seite dem eigenen Cooperate Design entspricht.
+
+            <div class="box yellow">
+                <strong>Aufgabe:</strong> Passen Sie das CSS in dieser Datei an, damit die Buttons eine gute Usability erhalten.
+                Sie dürfen gerne zusätzliche CSS-Eigenschaften hinzufügen, damit die Buttons besser aussehen.
+            </div>
+
+            <style>
+                /* TODO: Implementieren Sie das CSS für den Button */
+                .mybutton {
+                    padding: 0.5rem 1rem;
+                    border: 0.1rem solid black;
+                    border-radius: 1.5rem;
+                    /*ben ekledim*/
+                      background-color: #005078;  /* THM mavi */
+                  color: white;
+    text-decoration: none;      /* Link altını kaldır */
+    cursor: pointer;
+    transition: background-color 0.3s, transform 0.1s;
+                    /*ben ekledim*/
+                }
+                .mybutton:hover {
+                    /* Hover durumu */
+                    
+                     background-color: #0073a8;  /* Daha açık mavi */
+
+
+                }
+                .mybutton:active {  background-color: #003050;  /* Daha koyu mavi */
+    transform: translateY(2px); /* Buton bastığında hafif hareket etsin */
+
+                }
+                .mybutton.disabled {
+    background-color: #cccccc;
+    color: #666666;
+    border-color: #999999;
+    cursor: not-allowed;
+    pointer-events: none; /* tıklamayı ve hover'ı engeller */
+}
+
+
+                
+                .mybutton.disabled:hover,
+.mybutton.disabled:active {
+    background-color: #cccccc;
+    color: #666666;
+    transform: none;
+}
+            </style>
+
+            <h3>Mein CSS-Button</h3>
+            <p>Implementieren Sie einen aktiven Button auf Basis eines Links (<code>&lt;a&gt;</code>) mit folgenden Funktionen:</p>
+            <ol>
+                <li>Ein Button soll sich mit der Hintergrundfarbe (<code>background-color</code>) deutlich vom Hintergrund abheben (z.B. mit einer der <a href="https://www.thm.de/site/hochschule/service/ag-kommunikation-und-marketing/corporate-design/hausfarben.html">THM Hausfarben</a>).
+                <li>Der Button soll seine Farbe ändern, sobald sich die Maus darüber bewegt (:hover).
+                    Es ist empfehlenswert, wenn der Kontrast zwischen Hintergrundfarbe und Textfarbe dabei erhöht wird.
+                <li>Der Button soll seine Farbe ändern, während die Maus oder anderes Eingabegerät den Button gedrückt hält (:active).
+                    Meist nähert sich die Hintergrundfarbe des Buttons dabei der Farbe des Webseiten-Hintergrunds an (da der Button nach hinten gedrückt wird).
+                <li>Der Mauszeiger soll beim Bewegen über aktive Buttons das Icon ändern (z.B. <code>cursor: pointer</code>).
+                    Das unterstützt auch die Barrierefreiheit, da der Zustand der UI nicht ausschließlich durch Farben kenntlich gemacht wird.
+            </ol>
+
+            <p>Im folgenden eine Vorschau ihres aktiven Buttons:</p>
+            <a class="mybutton" onclick="alert('Hello World!');">DIY Button (enabled)</a><br><br>
+
+            <h3>Deaktivierter Button</h3>
+            <p>Implementieren Sie einen deaktivierten Button mit folgenden Funktionen:</p>
+            <ol>
+                <li>Ein deaktivierter Button soll ausgegraut oder transparent dargestellt werden.
+                <li>Deaktivierte Buttons ändern ihre Farbe nicht, wenn die Maus sich über Sie bewegt oder Sie gedrückt werden.
+                <li>Der Mauszeiger soll beim Bewegen über deaktivierte Buttons das Icon ändern (z.B. <code>cursor: not-allowed</code>).
+            </ol>
+
+            <p>Im folgenden eine Vorschau ihres deaktivierten Buttons:</p>
+            <a class="mybutton disabled">DIY Button (disabled)</a>
+        </section>
+
+
+        <section>
+            <h2>Circular Slider</h2>
+            <p>Affordances und Constraints sind auch wichtig, wenn Sie eigene UI-Elemente entwerfen.
+               In dieser Übung erstellen wir einen kreisförmigen Slider, um einen Winkel auszuwählen.
+               Dieser könnte in Zukunft z.B. zu einem Slider zur Auswahl eines Farbtons im HSV Farbraum erweitert werden.</p>
+
+            <h3>Constraints eines Circular Sliders</h3>
+            <p>Gegeben ist folgendes Grundgerüst eines kreisförmigen Sliders zur Winkelauswahl:</p>
+
+            <canvas id="circularslider" width="300px" height="300px" style="border:1px solid #000000;"></canvas>
+
+            <script>
+                // User is currently interacting (mouse pressed)
+                var dragging = false;
+
+                // The slider center is at (150, 150) and the radius 100px
+                let ORIGIN_X = 150;
+                let ORIGIN_Y = 150;
+                let RADIUS = 100;
+
+                let canvas = document.getElementById("circularslider");
+                let ctx = canvas.getContext("2d");
+
+                function drawSlider(angle, posX, posY) {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                    // Draw slider circle
+                    ctx.strokeStyle = "#330000";
+                    ctx.lineWidth = 5;
+                    ctx.beginPath();
+                    ctx.arc(ORIGIN_X, ORIGIN_Y, RADIUS, 0, 2 * Math.PI);
+                    ctx.stroke();
+
+                    // Draw slider knob
+                    ctx.strokeStyle = "black";
+                    ctx.fillStyle = "orange";
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.arc(posX, posY, 15, 0, 2 * Math.PI);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Draw selected angle
+                    ctx.fillStyle = "black";
+                    ctx.textAlign = "center";
+                    ctx.font = "24px serif";
+                    let angleDegrees = Math.floor((angle * 180 / Math.PI) + 180);
+                    ctx.fillText(angleDegrees, ORIGIN_X, ORIGIN_Y+5);
+                }
+
+                canvas.addEventListener("mousedown", (event) => {
+                    dragging = true;
+                });
+                canvas.addEventListener("mouseup", (event) => {
+                    dragging = false;
+                });
+                canvas.addEventListener("mousemove", (event) => {
+                    if(dragging) {
+                        let angle = calcAngle(event.offsetX, event.offsetY);
+                        var coords = calcCoordinate(event.offsetX, event.offsetY);
+                        drawSlider(angle, coords[0], coords[1]);
+                    }
+                });
+
+                /**************************************************************
+                 * TODO: IMPLEMENT THE FOLLOWING TWO FUNCTIONS
+                 *       Use the parameters, ORIGIN_X, ORIGIN_Y and RADIUS.
+                 *************************************************************/
+                function calcAngle(cursorX, cursorY) {
+        // Fare konumu ile merkez arasındaki fark
+        let dx = cursorX - ORIGIN_X;
+        let dy = cursorY - ORIGIN_Y;
+        // Math.atan2(dy, dx) açıyı verir (radyan cinsinden)
+        return Math.atan2(dy, dx);
+    }
+
+                function calcCoordinate(cursorX, cursorY) {
+        let angle = calcAngle(cursorX, cursorY);
+        // X ve Y koordinatlarını çember üzerinde sınırla
+        let x = ORIGIN_X + RADIUS * Math.cos(angle);
+        let y = ORIGIN_Y + RADIUS * Math.sin(angle);
+        return [x, y];
+    }
+    // Başlangıç konumu: sol taraf (=west)
+    let startAngle = calcAngle(ORIGIN_X - RADIUS, ORIGIN_Y);
+    let startCoords = calcCoordinate(ORIGIN_X - RADIUS, ORIGIN_Y);
+    drawSlider(startAngle, startCoords[0], startCoords[1]);
+
+                // Initial position is left of the slider (=west)
+                drawSlider(calcAngle(ORIGIN_X-RADIUS, ORIGIN_Y), ORIGIN_X-RADIUS, ORIGIN_Y);
+            </script>
+
+            <p>
+                Aktuell kann der Benutzer den Sliderknopf auf eine beliebige Stelle im Canvas setzen.
+                Besser wäre es, wenn der Sliderknopf sich immer auf dem Farbkreis befindet und diesen nicht verlassen kann.
+                Man nennt so eine Limitierung der Interaktion einen Constraint.
+                Vervollständigen Sie die zwei JavaScript Funktion, welche die richtige Koordinate für die Auswahl berechnet:
+            </p>
+            <ol>
+               <li>Berechnen Sie erst den Winkel zwischen Kreismittelpunkt und Mauskoordinate in <code>calcAngle(cursorX, cursorY)</code>.
+               <li>Nutzen Sie diesen Winkel zur korrekten Berechnung des Punktes auf dem Kreis in <code>calcCoordinate(cursorX, cursorY)</code>.</p>
+            </ol>
+
+            <h3>Deaktivierter Circular Slider</h3>
+            <p>
+                Nehmen Sie an der Slider könnte deaktiviert werden.
+                Wie würden Sie die Darstellung verändern, damit dieser seinen Zustand klar kommuniziert?
+                (<i>Eine textuelle Beschreibung ist ausreichend</i>.)
+            </p>
+            <div class="box blue">
+
+                <strong>Antwort:</strong> Der Slider wird ausgegraut, der Knopf halbtransparent dargestellt, keine Hover- oder Klickinteraktion, Mauszeiger zeigt "not-allowed".
+            </div>
+        </section>
+
+
+        <section>
+            <h2>Es war einmal im WiSe 2024/25...</h2>
+            <p>(a) Sie sollen für eine Online-Banking Webanwendung eine Benutzerschnittstelle mit einem Überweisungsformular gestalten. Beschreiben Sie wie Fehlertoleranz und Fehlervermeidung die Benutzerschnittstelle verbessern können.</p>
+            <ul>
+    <li>Fehlertoleranz:
+        <div class="box" style="height: 6rem;">
+            System kontrolliert Eingaben automatisch und korrigiert kleine Fehler, z.B. fehlerhafte IBAN wird erkannt und Vorschläge zur Korrektur angezeigt.
+        </div>
+    </li>
+    <li>Fehlervermeidung:
+        <div class="box" style="height: 6rem;">
+            Eingabefelder sind auf korrekte Formate begrenzt, Pflichtfelder markiert, Zahlenfelder prüfen Min/Max-Werte und verhindern falsche Eingaben.
+        </div>
+    </li>
+</ul>
+
+
+            <p>(b) Bei einer Hotelsuche kann man den minimalen und maximalen Zimmerpreis (pro Nacht) mit folgendem UI-Element einstellen:</p>
+            <img src="Price-Range.png">
+
+            <p>Dabei kann der minimale Zimmerpreis nicht größer als der maximale Zimmerpreis werden. Welche Grundregel der UI Gestaltung wird hier verwendet?</p>
+            (_) Affordance<br>
+                <strong>(X) Constraint</strong><br>
+
+            (_) Mapping<br>
+            (_) Konsistenz<br>
+            (_) Physikanalogie<br>
+        </section>
+    </main>
+</body>
+</html>

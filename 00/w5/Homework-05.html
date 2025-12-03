@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="UTF-8">
+  <link rel="stylesheet" href="./new.css">
+  <link rel="stylesheet" href="./new-custom.css">
+  <title>Interaktive Systeme &ndash; Hausübung 5</title>
+</head>
+
+<body>
+  <header>
+    <h1>Hausübung 5: Desktop GUI</h1>
+    in <a href="https://moodle.thm.de/course/view.php?id=9623">INF2206 Interaktive Systeme</a>
+    von <a href="https://www.thm.de/mni/martin-weigel">Prof. Dr. Martin Weigel</a>
+  </header>
+
+  <main>
+    <p>
+      Die Vorlesung gab einen Einblick in die üblichen Menüs von WIMP Interfaces auf dem Desktop. Ein Menü das selten in
+      UI-Bibliotheken zu finden ist, sind Tortenmenüs. Daher muss diese Menüart meist selbst vom Entwickler programmiert
+      werden (z.B. in Videospielen, Grafik- und CAD-Programmen). In dieser Hausübung implementieren Sie ein eigenes
+      Tortenmenü in einem HTML Canvas Element zum Auswählen eines Pokemon.
+    </p>
+
+    <section>
+      <h2>Canvas-Tortenmenü</h2>
+      <p>
+        In folgendem Canvas soll mit einem Rechtsklick ein Tortenmenü geöffnet werden. Realisieren Sie ein Tortenmenü
+        mit einer variablen Anzahl an Pokemon-Einträgen. Jeder Eintrag zeigt ein Pokemon an und bei einem Klick auf den
+        Eintrag soll die Pokedex Seite des Pokemon aufgerufen werden. Die Pokemon-Namen, eine Bild-URL und den
+        Pokedex-Link finden Sie im JavaScript. Wenn die Maus über einen Eintrag bewegt wird, soll der Eintrag
+        hervorgehoben werden (z.B. durch Ändern des Hintergrunds, s. Affordances). Das Menü kann durch einen weiteren
+        Rechtsklick, einen Linksklick in die Mitte des Tortenmenüs oder einen Klick außerhalb der Menüeinträge
+        geschlossen werden.
+      </p>
+
+      <h3>Einstellungen</h3>
+      <input type="number" id="itemRange" min="1" max="10" value="6" oninput="sliderChanged()">
+      <label for="itemRange">Einträge werden im Tortenmenü verwendet</label>
+
+      <h3>Tortenmenü</h3>
+      <canvas id="radialmenu" width="800px" height="600px" style="border:1px solid #000000;"></canvas>
+
+      <script>
+        // The 10 most popular pokemon according to the students of IntSys (WiSe 2024/25).
+        // If you have different favorites, feel free to adjust the list.
+        const POKEMON = [
+          {
+            name: "Evoli",
+            imageUrl: "https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/133.png",
+            pokedexUrl: "https://www.pokemon.com/de/pokedex/133"
+          },
+          {
+            name: "Bisasam",
+            imageUrl: "https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/001.png",
+            pokedexUrl: "https://www.pokemon.com/de/pokedex/001"
+          },
+          {
+            name: "Guardevoir",
+            imageUrl: "https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/282.png",
+            pokedexUrl: "https://www.pokemon.com/de/pokedex/282"
+          },
+          {
+            name: "Nachtara",
+            imageUrl: "https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/197.png",
+            pokedexUrl: "https://www.pokemon.com/de/pokedex/197"
+          },
+          {
+            name: "Mimigma",
+            imageUrl: "https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/778.png",
+            pokedexUrl: "https://www.pokemon.com/de/pokedex/778"
+          },
+          {
+            name: "Schlurp",
+            imageUrl: "https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/108.png",
+            pokedexUrl: "https://www.pokemon.com/de/pokedex/108"
+          },
+          {
+            name: "Panferno",
+            imageUrl: "https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/392.png",
+            pokedexUrl: "https://www.pokemon.com/de/pokedex/392"
+          },
+          {
+            name: "Milotic",
+            imageUrl: "https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/350.png",
+            pokedexUrl: "https://www.pokemon.com/de/pokedex/350"
+          },
+          {
+            name: "Lucario",
+            imageUrl: "https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/448.png",
+            pokedexUrl: "https://www.pokemon.com/de/pokedex/448"
+          },
+          {
+            name: "Vulnona",
+            imageUrl: "https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/038.png",
+            pokedexUrl: "https://www.pokemon.com/de/pokedex/038"
+          },
+        ];
+
+        let canvas = document.getElementById("radialmenu");
+        let itemRange = document.getElementById("itemRange");
+        let itemRangeText = document.getElementById("itemRangeText");
+        let ctx = canvas.getContext("2d");
+
+        let RADIUS_INNER = 30;
+        let RADIUS_OUTER = 100;
+        var menuOpened = false;
+        var menuPosX = 0;
+        var menuPosY = 0;
+
+        function distanceToMenuCenter(posX, posY) {
+          return Math.sqrt(
+            Math.pow(posX - menuPosX, 2) +
+            Math.pow(posY - menuPosY, 2));
+        }
+
+        /**************************************************************
+         * TODO: DRAW A RADIAL MENU WITH HIGHLIGHTING OF ENTRIES.
+         *************************************************************/
+        function drawMenu(mouseX, mouseY) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (!menuOpened) return;
+
+    const itemCount = parseInt(itemRange.value);
+    const angleStep = (2 * Math.PI) / itemCount;
+
+    // Hangi dilimdeyiz?
+    const dx = mouseX - menuPosX;
+    const dy = mouseY - menuPosY;
+    const mouseAngle = Math.atan2(dy, dx);
+    let angleNormalized = mouseAngle >= 0 ? mouseAngle : (2 * Math.PI + mouseAngle);
+    let hoveredIndex = Math.floor(angleNormalized / angleStep);
+
+    for (let i = 0; i < itemCount; i++) {
+        let startAngle = i * angleStep;
+        let endAngle = startAngle + angleStep;
+
+        // Highlight edilen dilim
+        ctx.fillStyle = (i === hoveredIndex ? "#ffdd77" : "#80ba24");
+
+        ctx.beginPath();
+        ctx.arc(menuPosX, menuPosY, RADIUS_OUTER, startAngle, endAngle);
+        ctx.arc(menuPosX, menuPosY, RADIUS_INNER, endAngle, startAngle, true);
+        ctx.closePath();
+        ctx.fill();
+
+        // Pokemon ikonunu çizeceğimiz açı
+        const midAngle = (startAngle + endAngle) / 2;
+        const imgX = menuPosX + Math.cos(midAngle) * ((RADIUS_INNER + RADIUS_OUTER) / 2);
+        const imgY = menuPosY + Math.sin(midAngle) * ((RADIUS_INNER + RADIUS_OUTER) / 2);
+
+        const img = new Image();
+        img.src = POKEMON[i].imageUrl;
+        img.onload = () => {
+            ctx.drawImage(img, imgX - 20, imgY - 20, 40, 40);
+        };
+    }
+    let offset = 0;
+
+// Sağ kenara yakın → sola dön
+if (menuPosX > canvas.width - RADIUS_OUTER)
+    offset = Math.PI;
+
+// Sol kenara yakın → sağa dön
+if (menuPosX < RADIUS_OUTER)
+    offset = 0;
+
+// Üste yakın → aşağı dön
+if (menuPosY < RADIUS_OUTER)
+    offset = Math.PI / 2;
+
+// Alta yakın → yukarı dön
+if (menuPosY > canvas.height - RADIUS_OUTER)
+    offset = -Math.PI / 2;
+
+
+    // Merkez boşluk
+    ctx.fillStyle = "white";
+    ctx.beginPath();
+    ctx.arc(menuPosX, menuPosY, RADIUS_INNER, 0, 2 * Math.PI);
+    ctx.fill();
+}
+
+
+        canvas.addEventListener("contextmenu", (event) => {
+          // Prevents opening of context menu
+          event.preventDefault();
+
+          // Activate and set position of radial menu
+          menuOpened = !menuOpened;
+          menuPosX = event.offsetX;
+          menuPosY = event.offsetY;
+          drawMenu(event.offsetX, event.offsetY);
+        });
+
+        canvas.addEventListener("mousemove", (event) => {
+          // Update the radial menu to enable highlighting based on mouse position
+          drawMenu(event.offsetX, event.offsetY);
+        });
+
+        /**************************************************************
+         * TODO: FINISH THE IMPLEMENTATION OF THE FOLLOWING FUNCTION.
+         *************************************************************/
+        canvas.addEventListener("mouseup", (event) => {
+    if (menuOpened && event.button === 0) {
+
+        let dist = distanceToMenuCenter(event.offsetX, event.offsetY);
+        let itemCount = parseInt(itemRange.value);
+
+        // Merkeze tıklandıysa menü kapanır
+        if (dist <= RADIUS_INNER) {
+            menuOpened = false;
+            drawMenu(event.offsetX, event.offsetY);
+            return;
+        }
+
+        // Dışarı tıklanırsa menü kapanır
+        if (dist >= RADIUS_OUTER) {
+            menuOpened = false;
+            drawMenu(event.offsetX, event.offsetY);
+            return;
+        }
+
+        // Hangi dilim?
+        let dx = event.offsetX - menuPosX;
+        let dy = event.offsetY - menuPosY;
+        let angle = Math.atan2(dy, dx);
+        angle = angle >= 0 ? angle : (2 * Math.PI + angle);
+
+        let index = Math.floor(angle / ((2 * Math.PI) / itemCount));
+
+        // Pokédex sayfasına git
+        window.open(POKEMON[index].pokedexUrl, "_blank");
+
+        menuOpened = false;
+    }
+
+    drawMenu(event.offsetX, event.offsetY);
+});
+
+      </script>
+
+      <strong>Pokemon-Empfehlungen:</strong><br>
+      <script>
+        POKEMON.forEach(p => {
+          document.writeln(`<a href="${p.pokedexUrl}"><img src="${p.imageUrl}" style="width: 70px"></a>`);
+        })
+      </script>
+
+
+      <aside class="box yellow">
+        <strong>Tipp:</strong> Erinnern Sie sich an den "Circular Slider" aus der letzten Hausübung?
+        Vielleicht können Sie daraus den einen oder anderen Code-Snippet wiederverwenden.
+      </aside>
+
+      <aside class="box">
+        <strong>Bonus:</strong> Wie müsste sich das Menü anpassen, wenn es am Rand geöffnet wird?<br>
+Damit keine Menübereiche außerhalb des Bildschirms liegen, sollte sich das Menü automatisch anpassen und seine Öffnungsrichtung ändern:
+<ul>
+  <li>Am rechten Rand → nach links öffnen</li>
+  <li>Am linken Rand → nach rechts öffnen</li>
+  <li>Am oberen Rand → nach unten öffnen</li>
+  <li>Am unteren Rand → nach oben öffnen</li>
+</ul>
+
+      </aside>
+    </section>
+
+
+
+    <section>
+      <h2>Es war einmal im WiSe 2022/23...</h2>
+      <p>
+        Gegeben ist das folgende lineare Kontextmenü (links) und das folgende Tortenmenü (rechts). In beiden Menüs ist
+        das komplette graue Feld des Menüeintrags klickbar.
+      </p>
+
+      <img src="./tortenmenu.svg">
+
+     <p>(a) Geben Sie für die beiden Menüs an mit welchem Modell die Bewegungszeit berechnet werden kann.</p>
+<div class="box" style="height: 3rem;">
+  Beide Menüs können mit Fitts’ Law modelliert werden: 
+  T = a + b * log₂(D/W + 1)
+</div>
+
+
+     <p>
+  (b) Berechnen Sie die Bewegungszeit vom Mauszeiger bis zum Menüeintrag „H“ im
+  <strong>linearen Kontextmenü</strong> mithilfe des gewählten Modells. Setzen Sie die entsprechenden Werte aus
+  der Grafik ein. Vereinfachen Sie soweit wie möglich ohne den Logarithmus auszurechnen.
+</p>
+<div class="box" style="height: 4rem;">
+  Distanz: D_H = 100, Breite: W_H = 20<br>
+  T_Linear,H = a + b · log₂(D_H / W_H + 1) = a + b · log₂(100/20 + 1) = a + b · log₂(6)
+</div>
+
+
+      <p>
+  (c) Berechnen Sie die Bewegungszeit vom Mauszeiger bis zum Menüeintrag „H“ im <strong>Tortenmenü</strong> (wie in b).
+</p>
+<div class="box" style="height: 4rem;">
+  Distanz: D_H = 100, Breite: W_H = 80<br>
+  T_Torte,H = a + b · log₂(D_H / W_H + 1) = a + b · log₂(100/80 + 1) = a + b · log₂(2.25)
+</div>
+
+
+      <p>
+  (d) Welchen Vorteil hat das Tortenmenü im Vergleich zum linearen Menü in Bezug zur Bewegungszeit? Begründen Sie
+  ihre Antwort anhand der Formel des Modells.
+</p>
+<div class="box" style="height: 7rem;">
+  Vorteil: Kürzere Bewegungszeit für alle Einträge außer evtl. dem ersten.<br>
+  Begründung: Beim Tortenmenü ist die effektive Zielbreite W deutlich größer (z.B. W_Torte,H = 80) als im linearen Menü (W_Linear,H = 20).<br>
+  Größere W → kleinerer Index of Difficulty (ID = log₂(D/W + 1)) → kürzere Bewegungszeit T
+</div>
+
+<p>
+  (e) Geben Sie für jeden Menüeintrag an, ob er im linearen Kontextmenü schneller, gleich schnell oder langsamer
+  erreichbar ist als im Tortenmenü.
+</p>
+<div class="box" style="height: 8rem;">
+  Eintrag A: schneller im linearen Menü<br>
+  Eintrag B–H: schneller im Tortenmenü<br>
+  Begründung: Die große effektive Zielbreite W im Tortenmenü reduziert ID, wodurch die Bewegungszeit kürzer ist. Nur der erste Eintrag A ist im linearen Menü am schnellsten erreichbar, alle anderen profitieren vom Tortenmenü.
+</div>
+
+    </section>
+  </main>
+</body>
+
+</html>

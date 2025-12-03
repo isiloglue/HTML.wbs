@@ -1,0 +1,30 @@
+h2 {
+  margin-top: 3rem;
+}
+
+.box {
+  border: 0.1rem solid #4a5c66;
+  border-radius: 0.5rem;
+  padding: 1rem;
+  margin: 1rem 0;
+}
+
+.yellow {
+  color: black;
+  background-color: rgb(244, 170, 0, 1.0);
+}
+
+.red {
+  color: white;
+  background-color: rgb(156, 19, 46, 1.0);
+}
+
+.green {
+  color: white;
+  background-color: rgb(128, 186, 36, 1.0);
+}
+
+.blue {
+  color: white;
+  background-color: rgb(0, 40, 120, 1.0);
+}
